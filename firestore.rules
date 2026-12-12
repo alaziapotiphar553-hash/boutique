@@ -1,0 +1,80 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.email == 'alazia@gmail.com';
+    }
+
+    function isSeller() {
+      return signedIn() && request.auth.token.email == 'moussa@gmail.com';
+    }
+
+    match /products/{productId} {
+      allow read: if isAdmin() || isSeller();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        isSeller()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock'])
+        && resource.data.stock is number
+        && request.resource.data.stock is number
+        && request.resource.data.stock >= 0
+        && request.resource.data.stock < resource.data.stock
+      );
+    }
+
+    match /vente/{venteId} {
+      allow read: if isAdmin() || (
+        isSeller() && resource.data.vendeurNom == 'moussa'
+      );
+      allow create: if isSeller()
+        && request.resource.data.keys().hasAll([
+          'date', 'heure', 'produit', 'quantite', 'type_vente',
+          'vendeur', 'vendeurNom', 'prix_achat', 'total_vente', 'benefice', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'date', 'heure', 'produit', 'quantite', 'type_vente',
+          'vendeur', 'vendeurNom', 'prix_achat', 'total_vente', 'benefice', 'createdAt'
+        ])
+        && request.resource.data.vendeur == request.auth.token.email
+        && request.resource.data.vendeurNom == 'moussa'
+        && request.resource.data.prix_achat is number
+        && request.resource.data.quantite is int
+        && request.resource.data.quantite > 0
+        && request.resource.data.type_vente in ['Unité', 'Bloc']
+        && request.resource.data.produit is string
+        && request.resource.data.total_vente is number
+        && request.resource.data.total_vente > 0
+        && request.resource.data.benefice is number
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.date is string
+        && request.resource.data.heure is string;
+      allow update, delete: if isAdmin();
+    }
+
+    match /historique_journaliers/{historyId} {
+      allow read: if isAdmin() || (
+        isSeller()
+        && resource.data.vendeurs is map
+        && 'moussa@gmail.com' in resource.data.vendeurs
+      );
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /purchases/{purchaseId} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
