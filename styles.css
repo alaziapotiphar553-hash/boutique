@@ -66,6 +66,16 @@ button, .nav-item, input, select {
   transition: transform 0.15s;
 }
 .login-card button:hover { transform: translateY(-2px); }
+.password-field { position: relative; }
+.password-field input { padding-right: 48px; }
+.password-toggle {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%) !important;
+  width: 38px !important; height: 38px; margin: 0 !important; padding: 0 !important;
+  background: transparent !important; color: var(--muted) !important;
+  border: none; border-radius: 6px; font-size: 1.1rem; cursor: pointer;
+}
+.password-toggle:hover { background: #f1f5f9 !important; }
+.password-toggle:focus-visible { outline: 2px solid var(--primary); }
 .error-msg { color: var(--danger); margin-top: 12px; font-weight: 600; text-align: center; }
 .hint {
   margin-top: 22px; padding: 12px; background: #f1f5f9;

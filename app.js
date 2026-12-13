@@ -125,6 +125,17 @@ if (!firebaseConfigured) {
   });
 }
 
+// Affichage du mot de passe
+$("#toggle-password").addEventListener("click", () => {
+  const passwordInput = $("#login-password");
+  const toggleButton = $("#toggle-password");
+  const showPassword = passwordInput.type === "password";
+
+  passwordInput.type = showPassword ? "text" : "password";
+  toggleButton.setAttribute("aria-label", showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe");
+  toggleButton.setAttribute("aria-pressed", String(showPassword));
+});
+
 // Formulaire de connexion
 $("#login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
