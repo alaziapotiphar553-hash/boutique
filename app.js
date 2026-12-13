@@ -26,6 +26,51 @@ function todayISO() {
   return new Date(now.getTime() - offset * 60000).toISOString().slice(0, 10);
 }
 
+let rolloverInProgress = false;
+let rolloverTimer = null;
+
+async function ensurePreviousDaysArchived() {
+  if (!currentUser || currentUser.role !== "admin" || rolloverInProgress) return;
+
+  rolloverInProgress = true;
+  try {
+    const today = todayISO();
+    const snap = await db.collection("vente").get();
+    const previousDays = [...new Set(
+      snap.docs
+        .map(doc => doc.data().date)
+        .filter(date => date && date < today)
+    )].sort();
+
+    for (const day of previousDays) {
+      await closeSelectedDay(day);
+    }
+
+    if (previousDays.length) {
+      navigate(currentPage);
+    }
+  } catch (error) {
+    if (error.code !== "permission-denied") {
+      console.error("Archivage automatique du jour précédent:", error);
+    }
+  } finally {
+    rolloverInProgress = false;
+  }
+}
+
+function scheduleMidnightRollover() {
+  if (rolloverTimer) clearTimeout(rolloverTimer);
+
+  const now = new Date();
+  const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+  const delay = Math.max(1000, nextMidnight.getTime() - now.getTime());
+
+  rolloverTimer = setTimeout(async () => {
+    await ensurePreviousDaysArchived();
+    scheduleMidnightRollover();
+  }, delay);
+}
+
 function formatMonthLabel(month) {
   if (!month) return "";
   const [year, number] = month.split("-").map(Number);
@@ -108,6 +153,8 @@ if (!firebaseConfigured) {
     if (currentUser.role === "admin") {
       try {
         await seedOnce();
+        await ensurePreviousDaysArchived();
+        scheduleMidnightRollover();
       } catch (error) {
         console.error("Initialisation des produits :", error);
       }
@@ -730,7 +777,7 @@ async function renderNouvelleVente() {
         if (qte > currentStock) throw new Error("Stock insuffisant");
         tx.update(pRef, { stock: currentStock - qte });
         tx.set(sRef, {
-          date: now.toISOString().slice(0, 10),
+          date: todayISO(),
           heure: now.toTimeString().slice(0, 5),
           produit: produitNom,
           quantite: qte,
@@ -856,7 +903,8 @@ async function renderMesVentes() {
 
 // ------------------------- PAGE : DASHBOARD ADMIN -------------------------
 async function renderDashboard() {
-  const sales = await loadSales();
+  await ensurePreviousDaysArchived();
+  const sales = (await loadSales()).filter(s => s.date === todayISO());
   const ca = sales.reduce((a, s) => a + Number(s.total_vente || 0), 0);
   const qte = sales.reduce((a, s) => a + Number(s.quantite || 0), 0);
   const ben = sales.reduce((a, s) => a + Number(s.benefice || 0), 0);
@@ -1439,4 +1487,18 @@ async function renderVendeurs() {
       </table>
     </div>
   `;
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", async () => {
+    if (!document.hidden) {
+      await ensurePreviousDaysArchived();
+      scheduleMidnightRollover();
+    }
+  });
+
+  window.addEventListener("focus", async () => {
+    await ensurePreviousDaysArchived();
+    scheduleMidnightRollover();
+  });
 }
