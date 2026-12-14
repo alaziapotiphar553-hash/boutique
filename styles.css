@@ -211,7 +211,14 @@ tr:hover td { background: #f8fafc; }
 .history-actions button { padding: 10px 14px; border: none; border-radius: 8px; color: white; background: var(--primary); font-weight: 700; cursor: pointer; }
 .history-actions button:last-child { background: var(--success); }
 .history-actions button:disabled { opacity: 0.6; cursor: wait; }
-@media (max-width: 800px) { .history-toolbar { grid-template-columns: 1fr; } .history-actions { justify-content: flex-start; } }
+.history-actions button.danger-action,
+.admin-danger-actions .danger-action { background: var(--danger) !important; }
+.history-actions button.danger-action:hover,
+.admin-danger-actions .danger-action:hover { background: #c0392b !important; }
+.admin-danger-actions { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.admin-danger-actions .danger-action { padding: 10px 14px; border: none; border-radius: 8px; color: white; font-weight: 700; cursor: pointer; }
+.admin-danger-actions .danger-action:disabled { opacity: 0.6; cursor: wait; }
+@media (max-width: 800px) { .history-toolbar { grid-template-columns: 1fr; } .history-actions { justify-content: flex-start; } .admin-danger-actions { justify-content: flex-start; } }
 
 /* Toast */
 .toast {

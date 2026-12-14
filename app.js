@@ -334,6 +334,47 @@ async function loadDailyHistory() {
   }
 }
 
+async function deleteAllSales() {
+  if (!currentUser || currentUser.role !== "admin") {
+    throw new Error("Seul l'administrateur peut supprimer toutes les ventes.");
+  }
+  await auth.currentUser.getIdToken(true);
+
+  const collections = ["vente", "historique_journaliers"];
+  let deleted = 0;
+
+  for (const collectionName of collections) {
+    const snap = await db.collection(collectionName).get();
+    for (let index = 0; index < snap.docs.length; index += 450) {
+      const batch = db.batch();
+      snap.docs.slice(index, index + 450).forEach(doc => batch.delete(doc.ref));
+      await batch.commit();
+      deleted += snap.docs.slice(index, index + 450).length;
+    }
+  }
+
+  return deleted;
+}
+
+async function confirmAndDeleteAllSales(button) {
+  if (!window.confirm("Supprimer définitivement toutes les ventes actives et tout l'historique ? Cette action est irréversible.")) return;
+
+  const validation = window.prompt("Tapez SUPPRIMER pour confirmer la suppression totale.");
+  if (validation !== "SUPPRIMER") return;
+
+  if (button) button.disabled = true;
+  try {
+    const deleted = await deleteAllSales();
+    showToast(`${deleted} élément(s) supprimé(s). Toutes les ventes ont été effacées.`, "success");
+    navigate(currentPage);
+  } catch (e) {
+    console.error("Suppression totale des ventes:", e);
+    showToast("❌ " + (e.message || "Suppression impossible."), "error");
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
 async function closeSelectedDay(day) {
   if (!currentUser || currentUser.role !== "admin") {
     throw new Error("Seul l'administrateur peut clôturer une journée.");
@@ -519,6 +560,7 @@ async function renderHistorique() {
       </div>
       <div class="history-actions">
         <button type="button" id="history-export-live">Exporter en PDF et clôturer</button>
+        <button type="button" id="history-delete-all" class="danger-action">🗑️ Supprimer toutes les ventes</button>
       </div>
     </div>
     <div id="history-summary"></div>
@@ -646,6 +688,8 @@ async function renderHistorique() {
       button.disabled = false;
     }
   };
+
+  $("#history-delete-all").onclick = () => confirmAndDeleteAllSales($("#history-delete-all"));
 
   renderHistoryData();
 }
@@ -929,6 +973,9 @@ async function renderDashboard() {
   const heureTop = Object.entries(heures).sort((a, b) => b[1] - a[1])[0];
 
   $("#page-content").innerHTML = `
+    <div class="admin-danger-actions">
+      <button type="button" id="dashboard-delete-all" class="danger-action">🗑️ Supprimer toutes les ventes</button>
+    </div>
     <div class="kpi-grid">
       <div class="kpi-card"><div class="kpi-value">${formatFCFA(ca)}</div><div class="kpi-label">💰 Chiffre d'affaires</div></div>
       <div class="kpi-card"><div class="kpi-value">${qte}</div><div class="kpi-label">📦 Quantité vendue</div></div>
@@ -946,6 +993,8 @@ async function renderDashboard() {
       ${sales.length ? renderSalesTable(sales.slice(-10).reverse()) : "<p>Aucune vente.</p>"}
     </div>
   `;
+
+  $("#dashboard-delete-all").onclick = () => confirmAndDeleteAllSales($("#dashboard-delete-all"));
 }
 
 function renderSalesTable(sales) {
